@@ -1,0 +1,1 @@
+package com.momen.organizer;import android.content.*;public class ReminderReceiver extends android.content.BroadcastReceiver{public void onReceive(Context c,Intent i){MainActivity.show(c,i.getStringExtra("title"),i.getStringExtra("body"),(int)(System.currentTimeMillis()%100000));}}

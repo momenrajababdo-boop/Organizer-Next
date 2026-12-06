@@ -1,0 +1,20 @@
+Organizer — correct GitHub upload layout
+
+IMPORTANT: Upload the CONTENTS of this extracted folder to the repository root, not this ZIP file itself and not a nested ZIP.
+
+At the repository root you must see:
+  settings.gradle
+  build.gradle
+  gradle.properties
+  app/...
+  .github/workflows/build.yml
+
+The workflow installs Gradle 8.9 directly; gradlew is not required.
+
+GitHub steps:
+1. Open your repository and switch to branch fix-build (or main).
+2. Remove the old ZIP-only file from the repository if it is the only uploaded item (optional; keep a backup locally).
+3. Upload all extracted files/folders preserving their paths. GitHub web upload may not upload hidden .github; ensure .github/workflows/build.yml exists. If needed create it separately using Add file → Create new file.
+4. Commit changes.
+5. Actions → Build Organizer APK → Run workflow.
+6. On successful run, open the run and download artifact Organizer-debug-apk.
