@@ -1,4 +1,3 @@
-
 name: Build Organizer APK
 
 on:
@@ -17,20 +16,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Android project ZIP
+      - name: Extract Android project
         run: |
-          ZIP="Organizer-Android-Root-Ready.zip"
-          test -f "$ZIP" || {
-            echo "ERROR: ZIP file not found in repository root"
-            ls -la
-            exit 1
-          }
+          set -eux
+          ZIP="Organizer-Next-Fixed-Root.zip"
+          test -f "$ZIP"
           mkdir extracted
           unzip -q "$ZIP" -d extracted
-          ROOT="$(find extracted -name settings.gradle -type f | head -1 | xargs dirname)"
+          ROOT="$(find extracted -type f -name settings.gradle -print -quit | xargs dirname)"
           test -n "$ROOT"
           cp -a "$ROOT"/. .
           test -f settings.gradle
+          test -f build.gradle
           test -f app/build.gradle
           test -f app/src/main/AndroidManifest.xml
 
@@ -52,7 +49,7 @@ jobs:
         run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon --stacktrace assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -60,3 +57,4 @@ jobs:
           name: Organizer-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
