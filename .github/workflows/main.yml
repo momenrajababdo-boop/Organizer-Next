@@ -1,0 +1,54 @@
+name: Build Organizer APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - fix-build
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Find Android Project
+        run: |
+          if [ -f gradlew ]; then
+            echo "PROJECT_DIR=." >> $GITHUB_ENV
+          else
+            DIR=$(find . -type f -name gradlew -print -quit)
+            if [ -z "$DIR" ]; then
+              echo "Gradle wrapper not found"
+              exit 1
+            fi
+            echo "PROJECT_DIR=$(dirname "$DIR")" >> $GITHUB_ENV
+          fi
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Organizer-debug-apk
+          path: "**/build/outputs/apk/debug/*.apk"
+          if-no-files-found: error
