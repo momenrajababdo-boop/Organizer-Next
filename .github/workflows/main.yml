@@ -1,11 +1,9 @@
-
 name: Build Organizer APK
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [ main, master, fix-build ]
 
 permissions:
   contents: read
@@ -13,59 +11,56 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK 35 packages
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER=$(ls -1 "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under $SDK_ROOT"
+            exit 1
+          fi
+          echo "Using $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
-      - name: Extract Android project
-        shell: bash
+      - name: Install Node.js for source checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Static preflight checks
+        run: python3 scripts/preflight.py
+
+      - name: Verify project structure
         run: |
-          set -e
-          ZIP="Organizer-Next-Fixed-Root.zip"
-          test -f "$ZIP"
-          mkdir extracted
-          unzip -q "$ZIP" -d extracted
-          ROOT="$(find extracted -type f -name settings.gradle -print -quit | xargs dirname)"
-          test -n "$ROOT"
-          cp -a "$ROOT"/. .
           test -f settings.gradle
           test -f build.gradle
           test -f app/build.gradle
           test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/java/com/momen/organizer/MainActivity.java
 
-      - name: Replace stale MainActivity
-        run: |
-          set -e
-          test -f MainActivity.java
-          install -D -m 0644 MainActivity.java app/src/main/java/com/momen/organizer/MainActivity.java
-
-      - name: Verify project
-        run: |
-          set -e
-          grep -q "static void show(Context c, String title, String body, int id)" app/src/main/java/com/momen/organizer/MainActivity.java
-          grep -q "MainActivity.show" app/src/main/java/com/momen/organizer/MainActivity.java
-
-      - name: Build APK
-        run: |
-          gradle --no-daemon --stacktrace assembleDebug
+      - name: Build Debug APK
+        run: gradle --no-daemon --stacktrace assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Organizer-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
